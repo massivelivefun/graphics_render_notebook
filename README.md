@@ -15,32 +15,52 @@
 
 - Images that were encoded as PPM files, then were used to generate videos and gifs using ffmpeg
 
-#### Plasma_Single
-<img src="render/gifs/plasma_single.gif" width="256" alt="Plasma_Single">
+#### Split
+<img src="render/gifs/split.gif" width="256" alt="Split">
 
 ```bash
-g++ -O3 -o build/cpp/plasma_single src/plasma_single.cpp -lm
-build/cpp/plasma_single output/plasma_single
-ffmpeg -framerate 60 -i output/plasma_single/output-%03d.ppm -c:v libx264 -pix_fmt yuv420p render/videos/plasma_single.mp4
-ffmpeg -i render/videos/plasma_single.mp4 -vf "scale=1024:1024" render/gifs/plasma_single.gif
+make
+make run arg=split args=output/split
+ffmpeg -framerate 60 -i output/split/output-%03d.ppm -c:v libx264 -pix_fmt yuv420p render/videos/split.mp4
+ffmpeg -i render/videos/split.mp4 -vf "scale=1024:1024" render/gifs/split.gif
 ```
 
-#### Plasma_Multi
-<img src="render/gifs/plasma_multi.gif" width="256" alt="Plasma_Multi">
+#### Rocaille
+<img src="render/gifs/rocaille.gif" width="256" alt="Rocaille">
 
 ```bash
-g++ -O3 -o build/cpp/plasma_multi src/plasma_multi.cpp -lm
-build/cpp/plasma_multi output/plasma_multi
-ffmpeg -framerate 60 -i output/plasma_multi/output-%03d.ppm -c:v libx264 -pix_fmt yuv420p render/videos/plasma_multi.mp4
-ffmpeg -i render/videos/plasma_multi.mp4 -vf "scale=1024:1024" render/gifs/plasma_multi.gif
+make
+make run arg=rocaille args=output/rocaille
+ffmpeg -framerate 60 -i output/rocaille/output-%03d.ppm -c:v libx264 -pix_fmt yuv420p render/videos/rocaille.mp4
+ffmpeg -i render/videos/rocaille.mp4 -vf "scale=1024:1024" render/gifs/rocaille.gif
+```
+
+#### Nova
+<img src="render/gifs/nova.gif" width="256" alt="Nova">
+
+```bash
+make
+make run arg=nova args=output/nova
+ffmpeg -framerate 60 -i output/nova/output-%03d.ppm -c:v libx264 -pix_fmt yuv420p render/videos/nova.mp4
+ffmpeg -i render/videos/nova.mp4 -vf "scale=1024:1024" render/gifs/nova.gif
+```
+
+#### Plasma
+<img src="render/gifs/plasma.gif" width="256" alt="Plasma">
+
+```bash
+make
+make run arg=plasma args=output/plasma
+ffmpeg -framerate 60 -i output/plasma/output-%03d.ppm -c:v libx264 -pix_fmt yuv420p render/videos/plasma.mp4
+ffmpeg -i render/videos/plasma.mp4 -vf "scale=1024:1024" render/gifs/plasma.gif
 ```
 
 #### Checkerboard
 <img src="render/gifs/checkerboard.gif" width="240" alt="Checkerboard">
 
 ```bash
-gcc -O3 -o build/c/checkerboard src/checkerboard.c -lm
-build/c/checkerboard output/checkerboard
+make
+make run arg=checkerboard args=output/checkerboard
 ffmpeg -framerate 60 -i output/checkerboard/output-%02d.ppm -c:v libx264 -pix_fmt yuv420p render/videos/checkerboard.mp4
 ffmpeg -i render/videos/checkerboard.mp4 -vf "scale=960:540" render/gifs/checkerboard.gif
 ```

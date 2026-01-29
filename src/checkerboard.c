@@ -1,70 +1,121 @@
+// gcc -O3 -o build/c/checkerboard src/checkerboard.c -lm
+// build/c/checkerboard output/checkerboard
+// ffmpeg -framerate 60 -i output/checkerboard/output-%02d.ppm -c:v libx264 -pix_fmt yuv420p render/videos/checkerboard.mp4
+// ffmpeg -i render/videos/checkerboard.mp4 -vf "scale=960:540" render/gifs/checkerboard.gif
+
+// Time taken: 0.066357 seconds
+// Time taken: 66.36 milliseconds
+
+#include <limits.h>
+#include <stdbool.h>
 #include <stdio.h>
-#include <errno.h>
+#include <stdlib.h>
 
 #ifdef _WIN32
     #include <direct.h>
+    #include <process.h>
 #else
+    #include <pthread.h>
     #include <sys/stat.h>
     #include <sys/types.h>
 #endif
 
-int main(int argc, char *argv[]) {
-    char buf[256];
-    const char *outputFolderName = "output";
-    int result;
+#include "c_funcs.h"
+#include "helper.h"
 
-    if (argc == 2) {
-        outputFolderName = argv[1];
-    } else {
+static char * GLOBAL_OUTPUT_FOLDER = "output/checkerboard";
+const static int GLOBAL_TOTAL_FRAMES = 60;
+volatile int GLOBAL_FRAME_COUNTER = 0;
+
+#ifdef _WIN32
+    unsigned __stdcall render_frames(void * arg)
+#else
+    void * render_frames(void * arg)
+#endif
+{
+    (void)arg;
+    int frame = __atomic_fetch_add(&GLOBAL_FRAME_COUNTER, 1, __ATOMIC_SEQ_CST);
+    if (frame >= GLOBAL_TOTAL_FRAMES) {
+    #ifdef _WIN32
+        return 0;
+    #else
+        return NULL;
+    #endif
+    }
+    int error = checkerboard(GLOBAL_OUTPUT_FOLDER, frame);
+    if (error != 0) {
+        printf("Error generating frame %d.\n", frame);
+    } 
+#ifdef _WIN32
+    return 0;
+#else
+    return NULL;
+#endif
+}
+
+int get_core_count() {
+#ifdef _WIN32
+    SYSTEM_INFO sysinfo;
+    GetSystemInfo(&sysinfo);
+    return sysinfo.dwNumberOfProcessors;
+#else
+    return sysconf(_SC_NPROCESSORS_ONLN);
+#endif
+}
+
+int main(int argc, char ** argv) {
+    if (argc > 2) {
         printf("Incorrect number of arguments.\n");
         return 1;
     }
 
+    if (argc == 2) {
+        GLOBAL_OUTPUT_FOLDER = argv[1];
+    }
+
+    if (make_dir(GLOBAL_OUTPUT_FOLDER) != 0) {
+        return 1;
+    }
+
+    int num_threads = get_core_count();
+    if (num_threads < 1) {
+        num_threads = 1;
+    }
+    if (num_threads > GLOBAL_TOTAL_FRAMES) {
+        num_threads = GLOBAL_TOTAL_FRAMES;
+    }
+
+#ifdef _WIN32
+    HANDLE *threads = malloc(sizeof(HANDLE) * num_threads);
+#else
+    pthread_t *threads = malloc(sizeof(pthread_t) * num_threads);
+#endif
+
+    GLOBAL_FRAME_COUNTER = 0;
+    double start_time = get_time();
+
+    for (int t = 0; t < num_threads; t += 1) {
     #ifdef _WIN32
-        result = _mkdir(outputFolderName);
+        threads[t] = (HANDLE)_beginthreadex(NULL, 0, render_frames, NULL, 0, NULL);
     #else
-        result = mkdir(outputFolderName, 0777);
+        pthread_create(&threads[t], NULL, render_frames, NULL);
     #endif
-
-    if (result == 0) {
-        printf("Folder '%s' created successfully.\n", outputFolderName);
-    } else {
-        if (errno == EEXIST) {
-            printf("Folder '%s' already exists.\n", outputFolderName);
-        } else {
-            printf("Error creating folder '%s'.\n", outputFolderName);
-            return 1;
-        }
     }
 
-    for (int i = 0; i < 60; i++) {
-        snprintf(buf, sizeof(buf), "%s/output-%02d.ppm", outputFolderName, i);
-        const char *output_path = buf;
-        FILE *f = fopen(output_path, "wb");
-        if (f == NULL) {
-            printf("Error opening file\n");
-            return 1;
-        }
-        int w = 16*60;
-        int h = 9*60;
-        fprintf(f, "P6\n");
-        fprintf(f, "%d %d\n", w, h);
-        fprintf(f, "255\n");
-        for (int y = 0; y < h; y++) {
-            for (int x = 0; x < w; x++) {
-                if (((y + i)/60 + (x + i)/60) % 2) {
-                    fputc(0xFF, f);
-                    fputc(0x00, f);
-                    fputc(0x00, f);
-                } else {
-                    fputc(0x00, f);
-                    fputc(0x00, f);
-                    fputc(0x00, f);
-                }
-            }
-        }
-        fclose(f);
-        printf("Generated %dx%d image to %s\n", w, h, output_path);
+    for (int t = 0; t < num_threads; t += 1) {
+    #ifdef _WIN32
+        WaitForSingleObject(threads[t], INFINITE);
+        CloseHandle(threads[t]);
+    #else
+        pthread_join(threads[t], NULL);
+    #endif
     }
+
+    double end_time = get_time();
+    free(threads);
+
+    printf("Time taken: %f seconds\n", end_time - start_time);
+    printf("Time taken: %.2f milliseconds\n", (end_time - start_time) * 1000.0);
+    printf("All frames generated successfully.\n");
     return 0;
 }
