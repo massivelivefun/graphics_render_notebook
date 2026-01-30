@@ -10,6 +10,89 @@ inline float fract_floats(float x) {
     return x - floorf(x);
 }
 
+static inline int observer(int frame, int start_y, int end_y, int width, int height, std::vector<uint8_t> * curr, std::vector<uint8_t> * prev) {
+    vec2 r = { (float) width, (float) height };
+    float t = ((float) frame / 240) * 2.0 * M_PI;
+    for (int y = start_y; y < end_y; y += 1) {
+        for (int x = 0; x < width; x += 1) {
+            int idx = (y * width + x) * 3;
+            vec2 FC = { (float) (width - 1 - x), (float) (height - 1 - y) };
+            vec4 o;
+            vec2 p = (FC.xy() * 2.0 - r) / r.y / 0.2;
+            vec2 v;
+            for (float i = 0.0, l = length(v) - i, f = 0.0; (i += 1) < 1e1; o += 0.03 / fmax(l, -l * 3.0) * (cos(t - i * 0.4 + 0.1 / l + vec4(0.0, 1.0, 2.0, 3.0)) + 1.1)) {
+                for (v = p, f = 0.0; (f += 1) < 9.0; v += sin(ceil(v * f + i * 0.9) - t / 2.0) / f);
+                l = length(v) - i;
+            }
+            vec2 location = (FC.xy() + r.y * 0.05f * sin(FC.xy() + FC.yx() / 0.6f)) / r;
+            int lx = (int)(location.x * width);
+            int ly = (int)(location.y * height);
+
+            if (lx < 0) {
+                lx = 0;
+            }
+            if (lx >= width) {
+                lx = width - 1;
+            }
+            if (ly < 0) {
+                ly = 0;
+            }
+            if (ly >= height) {
+                ly = height - 1;
+            }
+
+            int lookup_idx = (ly * width + lx) * 3;
+            uint8_t * prev_data_ptr = prev->data();
+            
+            vec4 prev_color = {
+                prev_data_ptr[lookup_idx + 0] / 255.0f,
+                prev_data_ptr[lookup_idx + 1] / 255.0f,
+                prev_data_ptr[lookup_idx + 2] / 255.0f,
+                0.0f
+            };
+
+            o = max(tanh(o + prev_color * o), 0.0f);
+            
+            uint8_t * curr_data_ptr = curr->data();
+            curr_data_ptr[idx + 0] = (uint8_t)(fminf(o.x, 1.0f) * 255.0f);
+            curr_data_ptr[idx + 1] = (uint8_t)(fminf(o.y, 1.0f) * 255.0f);
+            curr_data_ptr[idx + 2] = (uint8_t)(fminf(o.z, 1.0f) * 255.0f);
+        }
+    }
+    return 0;
+}
+
+static inline int mosaic(const char * const output_folder_name, int frame) {
+    char buf[PATH_MAX];
+    snprintf(buf, sizeof(buf), "%s/output-%03d.ppm", output_folder_name, frame);
+    FILE *f = fopen(buf, "wb");
+    if (f == NULL) {
+        return 1;
+    }
+    int w = 1024;
+    int h = 1024;
+    fprintf(f, "P6\n");
+    fprintf(f, "%d %d\n", w, h);
+    fprintf(f, "255\n");
+    vec2 r = { (float) w, (float) h };
+    float t = ((float) frame / 240) * 2 * M_PI;
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            vec2 FC = { (float) (w - 1 - x), (float) (h - 1 - y) };
+            vec4 o;
+            vec2 p = 3.0 * (FC.xy() * 2.0 - r) / r.y;
+            vec2 v = p + p + (t + r) * cos(r + ceil(p + sin(p * 5.0))).yx();
+            o = tanh(0.1 * (cos(0.6 * p.x + 0.3 * sin(v.y) + vec4(0.0, 1.0, 2.0, 3.0)) + 1.0) / length(0.9 + sin(v)));
+            fputc((o.x * 255), f);
+            fputc((o.y * 255), f);
+            fputc((o.z * 255), f);
+        }
+    }
+    fclose(f);
+    printf("Generated %3dx%3d image to %s\n", w, h, buf);
+    return 0;
+}
+
 static inline int split(const char * const output_folder_name, int frame) {
     char buf[PATH_MAX];
     snprintf(buf, sizeof(buf), "%s/output-%03d.ppm", output_folder_name, frame);

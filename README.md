@@ -15,6 +15,26 @@
 
 - Images that were encoded as PPM files, then were used to generate videos and gifs using ffmpeg
 
+#### Observer
+<img src="render/gifs/observer.gif" width="256" alt="Observer">
+
+```bash
+make
+make run arg=observer args=output/observer
+ffmpeg -framerate 60 -i output/observer/output-%03d.ppm -c:v libx264 -pix_fmt yuv420p render/videos/observer.mp4
+ffmpeg -i render/videos/observer.mp4 -vf "scale=1024:1024" render/gifs/observer.gif
+```
+
+#### Mosaic
+<img src="render/gifs/mosaic.gif" width="256" alt="Mosaic">
+
+```bash
+make
+make run arg=mosaic args=output/mosaic
+ffmpeg -framerate 60 -i output/mosaic/output-%03d.ppm -c:v libx264 -pix_fmt yuv420p render/videos/mosaic.mp4
+ffmpeg -i render/videos/mosaic.mp4 -vf "scale=1024:1024" render/gifs/mosaic.gif
+```
+
 #### Split
 <img src="render/gifs/split.gif" width="256" alt="Split">
 

@@ -80,4 +80,8 @@ inline vec4 abs(const vec4 &a) {
     return vec4(abs(a.x), abs(a.y), abs(a.z), abs(a.w));
 }
 
+inline vec4 max(const vec4 &a, float s) {
+    return vec4(fmax(a.x, s), fmax(a.y, s), fmax(a.z, s), fmax(a.w, s));
+}
+
 #endif
